@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { describe, it, expect, vi } from 'vitest';
-import { initial, tap, move, valid, elapsed, format, latestPreview, jobGuard, audioCopyOrigin, holdRepeat, sampleLookupTime } from '../../src/core';
+import { initial, tap, move, valid, elapsed, format, latestPreview, jobGuard, audioCopyOrigin, holdRepeat, sequentialPreview } from '../../src/core';
 describe('selection', () => {
  it('marks an unset endpoint immediately, and restores a saved endpoint', () => {
   let s = initial(); s = tap(s, 'start'); expect(s.start).toBe(0);
@@ -22,13 +22,36 @@ describe('selection', () => {
 });
 
 describe('preview and jobs', () => {
- it('looks up after the original fractional timestamp but before the next frame', () => {
-  const source = 70 / 30, next = 71 / 30;
-  expect(Math.round(source*1e6)/1e6 + .0000001).toBeLessThan(source);
-  expect(sampleLookupTime(source,next)).toBeGreaterThanOrEqual(source);
-  expect(sampleLookupTime(source,next)).toBeLessThan(next);
-  const close=source+0.0000008;
-  expect(sampleLookupTime(source,close)).toBeLessThan(close);
+ it('decodes adjacent frames in order, caches nearby steps back, and restarts near distant seeks', async () => {
+  const times=[0, 1/30, 2/30, 4/30, 5/30, 6/30, 7/30, 8/30];
+  const opened:number[]=[], decoded:number[]=[];
+  let releases=0;
+  const source=sequentialPreview(async function*(start) {
+   opened.push(start);
+   try {
+    for(const timestamp of times.slice(Math.max(0,times.indexOf(start)-1))) {
+     decoded.push(timestamp);
+     yield {timestamp};
+    }
+   } finally { releases++; }
+  },times,2);
+  expect((await source.get(0)).timestamp).toBe(times[0]);
+  expect((await source.get(1)).timestamp).toBe(times[1]);
+  expect((await source.get(0)).timestamp).toBe(times[0]);
+  expect(decoded).toEqual(times.slice(0,2));
+  expect((await source.get(6)).timestamp).toBe(times[6]);
+  expect(opened).toEqual([times[0],times[5]]);
+  expect(decoded.slice(2)).toEqual(times.slice(4,7));
+  expect((await source.get(5)).timestamp).toBe(times[5]);
+  await source.close();
+  expect(releases).toBe(2);
+  expect((await source.get(1)).timestamp).toBe(times[1]);
+  expect(opened).toEqual([times[0],times[5],times[0]]);
+  await source.close();
+ });
+ it('rejects a missing frame instead of returning the next picture', async () => {
+  const source=sequentialPreview(async function*() { yield {timestamp:0}; yield {timestamp:.2}; },[0,.1,.2],2);
+  await expect(source.get(1)).rejects.toThrow('could not be decoded exactly');
  });
  it('coalesces requests and only displays the latest completed frame', async () => {
   const waiting: Record<number, (n:number)=>void> = {}; const shown:number[]=[]; const pending:boolean[]=[];

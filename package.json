@@ -13,7 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
-    "test:browser": "node tests/browser/smoke.mjs && node tests/browser/ui.mjs && node tests/browser/hdr.mjs && node tests/browser/rotation.mjs"
+    "test:browser": "node tests/browser/smoke.mjs && node tests/browser/ui.mjs && node tests/browser/partial-decode.mjs && node tests/browser/hdr.mjs && node tests/browser/rotation.mjs"
   },
   "dependencies": {
     "mediabunny": "1.36.0"
