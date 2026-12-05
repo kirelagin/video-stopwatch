@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
+// SPDX-License-Identifier: MPL-2.0
+
 import { format } from './core';
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export function drawOverlay(ctx: Context, w: number, h: number, position: {x:number,y:number}, time: number) {

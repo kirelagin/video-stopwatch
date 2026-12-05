@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
+// SPDX-License-Identifier: MPL-2.0
+
 export type Mode = 'start' | 'end';
 export interface State { current: number; start: number | null; end: number | null; mode: Mode }
 export const initial = (): State => ({ current: 0, start: null, end: null, mode: 'start' });

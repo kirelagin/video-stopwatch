@@ -1,5 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
+// SPDX-License-Identifier: MPL-2.0
+
 import { describe, it, expect, vi } from 'vitest';
-import { initial, tap, move, valid, elapsed, format, latestPreview, jobGuard, audioCopyOrigin, holdRepeat, sampleLookupTime } from './core';
+import { initial, tap, move, valid, elapsed, format, latestPreview, jobGuard, audioCopyOrigin, holdRepeat, sampleLookupTime } from '../../src/core';
 describe('selection', () => {
  it('marks an unset endpoint immediately, and restores a saved endpoint', () => {
   let s = initial(); s = tap(s, 'start'); expect(s.start).toBe(0);

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
+// SPDX-License-Identifier: MPL-2.0
+
 import { ALL_FORMATS, BlobSource, Input, Output, Mp4OutputFormat, BufferTarget, Conversion } from 'mediabunny';
 import { drawOverlay } from './overlay';
 import { elapsed, audioCopyOrigin } from './core';

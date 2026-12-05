@@ -1,4 +1,7 @@
-node_modules/
-dist/
-*.mp4
-*.webm
+# SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
+# SPDX-License-Identifier: MPL-2.0
+
+/node_modules/
+/dist/
+/result
+/result-*

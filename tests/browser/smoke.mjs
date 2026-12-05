@@ -1,15 +1,15 @@
-import { chromium } from 'playwright';
+// SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
+// SPDX-License-Identifier: MPL-2.0
+
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { appUrl, cleanup, createAudioFixture, launchBrowser, temporaryDirectory } from './helpers.mjs';
 import assert from 'node:assert/strict';
-const scratch=process.env.TMPDIR || '/var/lib/hermes/.hermes/cache/scratch';
+const scratch=temporaryDirectory();
 const fixture=`${scratch}/stopwatch-test-input.mp4`, output=`${scratch}/stopwatch-test-output.mp4`;
-mkdirSync(scratch,{recursive:true});
-execFileSync('ffmpeg',['-loglevel','error','-y','-f','lavfi','-i','testsrc2=size=320x240:rate=30:duration=3','-f','lavfi','-i','sine=frequency=440:duration=3','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-shortest',fixture]);
 function probe(path,selector,entries,packets=false){return JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams',selector,packets?'-show_packets':'-show_frames',...(packets?['-show_data_hash','sha256']:[]),'-show_entries',entries,'-of','json',path],{encoding:'utf8'}));}
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/nix/store/54ws4g5cbz5vqwllpvyczbvz2cn4lx85-chromium-158.0.8127.36/bin/chromium',headless:true,args:['--no-sandbox']});
-try { const page=await browser.newPage({acceptDownloads:true}); page.on('pageerror',e=>console.error('PAGE ERROR',e));
- await page.goto('http://127.0.0.1:5173/'); await page.locator('#file').setInputFiles(fixture);
+let browser;
+try { createAudioFixture(fixture); browser=await launchBrowser(); const page=await browser.newPage({acceptDownloads:true}); page.on('pageerror',e=>console.error('PAGE ERROR',e));
+ await page.goto(appUrl); await page.locator('#file').setInputFiles(fixture);
  try { await page.locator('#editor').waitFor({state:'visible',timeout:60000}); } catch(e) { console.error('Import status:',await page.locator('#pickMessage').textContent()); throw e; }
  await page.locator('#start:not(:disabled)').waitFor(); await page.locator('#start').click();
  for(const index of [20,60,70]){
@@ -34,4 +34,4 @@ try { const page=await browser.newPage({acceptDownloads:true}); page.on('pageerr
  sourceVideo.forEach((frame,i)=>near(Number(outVideo[i].best_effort_timestamp_time),Number(frame.best_effort_timestamp_time)+shift,.00003,`video frame ${i}`));
  sourceAudio.forEach((packet,i)=>{ assert.equal(outAudio[i].data_hash,packet.data_hash,`audio packet ${i}`); near(Number(outAudio[i].pts_time),Number(packet.pts_time)+shift,.000003,`audio packet ${i} timestamp`); near(Number(outAudio[i].duration_time),Number(packet.duration_time),.000003,`audio packet ${i} duration`); });
  console.log(`PASS 20→60→70 seek, export/download, ${outVideo.length} video timestamps, ${outAudio.length} identical AAC packets; common origin shift ${shift}s`);
-} finally { await browser.close(); }
+} finally { try { await browser?.close(); } finally { cleanup(scratch); } }

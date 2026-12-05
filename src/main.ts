@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
+// SPDX-License-Identifier: MPL-2.0
+
 import { ALL_FORMATS, BlobSource, Input, VideoSampleSink, CanvasSink } from 'mediabunny';
 import { initial, tap, move, valid, elapsed, format, latestPreview, jobGuard, holdRepeat, sampleLookupTime, type Mode } from './core';
 import { drawOverlay } from './overlay';

@@ -1,11 +1,17 @@
-import { chromium } from 'playwright';
+// SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
+// SPDX-License-Identifier: MPL-2.0
+
+import { appUrl, cleanup, createAudioFixture, createHdrFixture, launchBrowser, temporaryDirectory } from './helpers.mjs';
 import assert from 'node:assert/strict';
 
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/nix/store/54ws4g5cbz5vqwllpvyczbvz2cn4lx85-chromium-158.0.8127.36/bin/chromium',headless:true,args:['--no-sandbox']});
-const fixture='/mnt/state/hermes/workspace/reports/video-stopwatch/qa/reference-audio.mp4';
+const dir=temporaryDirectory();
+const fixture=`${dir}/audio.mp4`, pqFixture=`${dir}/pq.webm`;
+let browser;
 try {
+ createAudioFixture(fixture); createHdrFixture(pqFixture,'smpte2084');
+ browser=await launchBrowser();
  const page=await browser.newPage();
- await page.goto(process.env.APP_URL || 'http://127.0.0.1:5173/');
+ await page.goto(appUrl);
  await page.locator('#file').setInputFiles(fixture);
  await page.locator('#editor').waitFor({state:'visible',timeout:60000});
  await page.locator('#start:not(:disabled)').waitFor();
@@ -57,7 +63,7 @@ try {
  assert.notEqual(await page.locator('#canvas').evaluate(el=>el.toDataURL()),canvasBefore,'drag restored');
  console.log('PASS layout, finished-state lock and Back restoration');
  await page.locator('#cancel').click();
- await page.locator('#file').setInputFiles('/mnt/state/hermes/workspace/reports/video-stopwatch/qa/reference-pq.mp4');
+ await page.locator('#file').setInputFiles(pqFixture);
  await page.locator('#editor').waitFor({state:'visible',timeout:60000});
  assert.match(await page.locator('.note').innerText(),/HDR.*SDR/i,'HDR notice for HDR input');
  console.log('PASS SDR/HDR notices');
@@ -71,4 +77,4 @@ try {
  assert.equal(await page.locator('#editor').isVisible(),false);
  assert.equal(await page.locator('#file').isDisabled(),false);
  console.log('PASS Cancel after completed export');
-} finally { await browser.close(); }
+} finally { try { await browser?.close(); } finally { cleanup(dir); } }

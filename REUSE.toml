@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
+# SPDX-License-Identifier: MPL-2.0
+
+version = 1
+
+# JSON and generated lock files cannot carry comment headers.
+[[annotations]]
+path = ["package.json", "package-lock.json", "tsconfig.json", "flake.lock"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Kirill Elagin <https://kir.elagin.me/>"
+SPDX-License-Identifier = "MPL-2.0"

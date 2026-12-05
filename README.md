@@ -1,17 +1,117 @@
-# Video stopwatch
+<!-- SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/> -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
 
-A local-only static video editor. Choose a video, tap Start and End or move the frame slider to set each endpoint, drag the timer or use the corner controls, then export and save. The complete original playback timeline is exported; times reflect playback, not necessarily real-world capture time.
+# Video Stopwatch _(video-stopwatch)_
 
-## Run
+A local-only video stopwatch editor with frame-accurate selection and MP4 export.
 
-Node 20.19+ or 22.12+ is required. `npm ci`, `npm test`, then `npm run dev`; `npm run build` produces `dist/` with relative assets. Serve over HTTPS or localhost. No video is uploaded.
+Measure the time between two video frames and export a copy with a digital stopwatch overlaid. Everything runs locally in your browser – no backend, accounts, analytics, or video uploads.
 
-## Limits
+## Table of Contents
 
-Native WebCodecs, a decodable input codec and a working H.264 encoder are required. MP4 output only; export fails instead of silently dropping unsupported tracks. HDR inputs are rendered by the browser to an SDR sRGB canvas for preview and export; tone mapping and appearance depend on the browser and device, and HDR or dynamic Dolby Vision metadata is not preserved. This is not a colour-grade-preserving conversion. Negative video-frame timestamps are rejected. Input is limited to 512 MB, decoded frame index to 300,000 frames, and output is capped at 256 MB. Video frames are decoded once for indexing, so loading long videos can take time. Export uses an in-memory output and may require substantial memory even below the limit; temporary muxer allocations are not strictly bounded by the output cap. Browser suspension can interrupt processing. Browser/device/codec compatibility and audio synchronisation must be verified on target devices; no specific device is guaranteed. The source file remains untouched.
+- [Security](#security)
+- [Install](#install)
+- [Usage](#usage)
+- [Development](#development)
+- [Deploy to GitHub Pages](#deploy-to-github-pages)
+- [Repository layout](#repository-layout)
+- [Contributing](#contributing)
+- [License](#license)
 
-Compatible audio packets are copied without re-encoding; export refuses audio codecs that the MP4 muxer cannot copy. For inputs with negative audio priming timestamps, all tracks are shifted together so the first encoded packet starts at zero. This can add a short leading interval to the exported container. For example, the synthetic AAC fixture gains 23.22 ms; its video is shifted by the same amount. The output may not carry the input's AAC skip-samples metadata. Test playback on the intended player before relying on exact start and end boundaries.
+## Security
 
-For a synthetic end-to-end smoke test, install dependencies, run `npm run dev` in another terminal, then `node test-browser.mjs`. It requires ffmpeg, ffprobe, and Chromium; set `CHROMIUM` to the browser executable. The test creates its fixture and downloaded output in `$TMPDIR` (or the configured scratch directory).
+Your source file is never modified or uploaded. All runtime dependencies are bundled locally; no CDN is required. The hosting provider still receives ordinary requests for the app files, but the selected video stays on your device.
 
-Run `node test-hdr.mjs` with the same server and dependencies, including ffmpeg's zscale and libvpx-vp9, to test 10-bit HLG and PQ inputs and SDR export. The browser must support native VP9 10-bit decode and H.264 encode.
+The browser must support native WebCodecs, decoding your input, and H.264 encoding. Availability is checked at runtime, not by browser name. Serve the app over HTTPS or localhost; opening `index.html` directly is not supported. See [limits and media handling](docs/limitations.md) for HDR, audio, and memory details.
+
+## Install
+
+### Dependencies
+
+Install [Nix](https://nixos.org/download/) with the `nix-command` and `flakes` experimental features enabled. The committed `flake.lock` pins the toolchain, and the build uses a fixed-hash npm dependency cache.
+
+Build the static site without installing tools or JavaScript dependencies globally:
+
+```sh
+nix build
+```
+
+The generated `result/` directory contains the site’s `index.html`, assets, licensing notices, and corresponding source under `source/`. Serve that directory from any static HTTPS host. No runtime server-side components are needed.
+
+## Usage
+
+For local use or development:
+
+```sh
+nix develop
+npm ci --offline --ignore-scripts
+npm run dev
+```
+
+The shell supplies the tools and pinned npm cache; the explicit offline installation prepares `node_modules/` for editing. Open the localhost URL printed by Vite, then:
+
+1. Choose a video from your device.
+2. Tap **Start**, then scrub to the starting frame. Use the arrow buttons for frame-by-frame adjustments.
+3. Tap **End**, then choose the finishing frame the same way. Switching back to a saved endpoint returns to that frame.
+4. Drag the stopwatch to position it.
+5. Tap **Export**, wait for processing, and choose **Save video**.
+
+The stopwatch shows zero before Start, runs between the selected frames, and freezes at the final duration afterwards. The export keeps the entire clip, not just the measured interval.
+
+**Timing uses the video’s presentation timestamps.** Ordinary, unretimed footage reflects elapsed recording time, subject to the camera’s timing accuracy. Slow-motion, time-lapse, or speed-adjusted footage may not reflect real-world elapsed time. This is not a calibrated measurement tool.
+
+## Development
+
+Run the reproducible checks and the licensing check through Nix:
+
+```sh
+nix flake check
+nix develop --command reuse lint
+```
+
+The flake checks build the app, run unit tests, type-check the source, check REUSE compliance, and lint the deployment workflow. See [testing](docs/testing.md) for browser export tests and production-preview instructions. No shell hook silently installs JavaScript dependencies.
+
+The nixpkgs input has no release or revision in `flake.nix`; CI uses `flake.lock`. To use your local registry’s nixpkgs without changing that lock, append `--override-input nixpkgs flake:nixpkgs --no-write-lock-file` to `nix build`, `nix flake check`, or `nix develop` (before `--command`, if present).
+
+## Deploy to GitHub Pages
+
+No hosting credentials or repository-name configuration are needed.
+
+1. Create an empty GitHub repository and push this repository’s **`main`** branch to it.
+2. In the GitHub repository, open **Settings → Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+3. Open **Actions → Checks and GitHub Pages**. If the initial run happened before Pages was enabled, re-run it or select **Run workflow** on `main`.
+4. The deployment’s URL appears in the workflow and in **Settings → Pages**. Later pushes to `main` deploy automatically.
+
+The included [workflow](.github/workflows/pages.yml) installs Nix, runs `nix flake check`, builds the site with `nix build`, and deploys `result/`. Pull requests run the checks but cannot deploy. GitHub Actions and Pages must be allowed by your repository or organisation settings.
+
+Assets and the export worker use relative URLs, so both `https://OWNER.github.io/REPOSITORY/` project sites and root/custom-domain sites work without changing the Vite configuration. Keep the trailing slash on directory URLs. If you rename the deployment branch, update the workflow’s branch filters and deployment conditions too.
+
+## Repository layout
+
+```text
+.github/workflows/pages.yml  Checks and GitHub Pages deployment
+flake.nix / flake.lock      Pinned build, development shell, and checks
+LICENSES/ / REUSE.toml      MPL-2.0 text and file-level licensing metadata
+src/
+  main.ts                   Editor UI, preview, and selection
+  core.ts                   Timing, selection state, and job guards
+  overlay.ts                Stopwatch rendering
+  export.worker.ts          Local MP4 export in a web worker
+  style.css                 Editor layout
+tests/
+  unit/                     Timing and state regression tests
+  browser/                  Generated-media export and UI tests
+docs/                       Test setup and media limitations
+```
+
+## Contributing
+
+Questions and bug reports belong in this repository’s issue tracker; pull requests are welcome. Include a short reproduction for bugs, use the Nix development shell, run `nix flake check`, and preserve the project’s REUSE licensing metadata. Run the relevant browser regression tests for changes to video handling or the editor.
+
+## License
+
+[Mozilla Public License 2.0 (MPL-2.0)](LICENSES/MPL-2.0.txt).
+
+Copyright © 2026 [Kirill Elagin](https://kir.elagin.me/). SPDX copyright text: `2026 Kirill Elagin <https://kir.elagin.me/>`.
+
+File-level notices and [REUSE metadata](REUSE.toml) follow the [REUSE specification](https://reuse.software/). Third-party dependencies retain their own licences; see [third-party notices](NOTICE.md).
