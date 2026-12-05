@@ -1,0 +1,57 @@
+import { describe, it, expect, vi } from 'vitest';
+import { initial, tap, move, valid, elapsed, format, latestPreview, jobGuard, audioCopyOrigin, holdRepeat, sampleLookupTime } from './core';
+describe('selection', () => {
+ it('marks an unset endpoint immediately, and restores a saved endpoint', () => {
+  let s = initial(); s = tap(s, 'start'); expect(s.start).toBe(0);
+  s = move(s, 170000); s = tap(s, 'end'); expect(s.end).toBe(170000);
+  s = move(s, 400000); s = tap(s, 'start'); expect(s.current).toBe(170000);
+ });
+ it('retains invalid end and restores validity', () => {
+  let s = tap(initial(), 'start'); s = tap(s, 'end'); s = move(s, 100000);
+  expect(valid(s)).toBe(true); s = tap(s, 'start'); s = move(s, 150000);
+  expect(s.end).toBe(100000); expect(valid(s)).toBe(false);
+  s = move(s, 0); expect(valid(s)).toBe(true);
+ });
+ it('clamps timestamp elapsed and formats milliseconds', () => {
+  expect(elapsed(100, 200, 50)).toBe(0); expect(elapsed(100, 200, 150)).toBe(50);
+  expect(elapsed(100, 200, 300)).toBe(100); expect(format(61234567)).toBe('01:01.234');
+ });
+});
+
+describe('preview and jobs', () => {
+ it('looks up after the original fractional timestamp but before the next frame', () => {
+  const source = 70 / 30, next = 71 / 30;
+  expect(Math.round(source*1e6)/1e6 + .0000001).toBeLessThan(source);
+  expect(sampleLookupTime(source,next)).toBeGreaterThanOrEqual(source);
+  expect(sampleLookupTime(source,next)).toBeLessThan(next);
+  const close=source+0.0000008;
+  expect(sampleLookupTime(source,close)).toBeLessThan(close);
+ });
+ it('coalesces requests and only displays the latest completed frame', async () => {
+  const waiting: Record<number, (n:number)=>void> = {}; const shown:number[]=[]; const pending:boolean[]=[];
+  const runner=latestPreview<number,number>(n=>new Promise(resolve=>{waiting[n]=resolve;}), n=>shown.push(n), p=>pending.push(p));
+  runner.request(1); runner.request(2); runner.request(3);
+  expect(pending.at(-1)).toBe(true); expect(Object.keys(waiting)).toEqual(['1']);
+  waiting[1](1); await Promise.resolve(); await Promise.resolve();
+  expect(shown).toEqual([]); expect(Object.keys(waiting)).toEqual(['1','3']);
+  waiting[3](3); await Promise.resolve(); await Promise.resolve();
+  expect(shown).toEqual([3]); expect(pending.at(-1)).toBe(false);
+ });
+ it('invalidates late completions on cancellation', async () => {
+  let finish!: (n:number)=>void; const shown:number[]=[];
+  const runner=latestPreview<number,number>(()=>new Promise(resolve=>{finish=resolve;}), n=>shown.push(n),()=>{});
+  runner.request(1); runner.cancel(); finish(1); await Promise.resolve(); await Promise.resolve(); expect(shown).toEqual([]);
+ });
+ it('invalidates callbacks from a stopped or replaced job', () => {
+  const guard=jobGuard(); const first=guard.begin(); expect(guard.current(first)).toBe(true);
+  guard.cancel(); const second=guard.begin(); expect(guard.current(first)).toBe(false); expect(guard.current(second)).toBe(true);
+ });
+ it('uses the common earliest timestamp to preserve audio packets', () => {
+  expect(audioCopyOrigin(-1024/44100)).toBeCloseTo(-1024/44100); expect(audioCopyOrigin(0.5)).toBe(0.5);
+ });
+ it('stops repeated stepping on release', () => {
+  vi.useFakeTimers(); let steps=0; const repeat=holdRepeat(()=>steps++); repeat.start();
+  vi.advanceTimersByTime(550); expect(steps).toBeGreaterThan(1); repeat.stop(); const stopped=steps;
+  vi.advanceTimersByTime(1000); expect(steps).toBe(stopped); vi.useRealTimers();
+ });
+});
