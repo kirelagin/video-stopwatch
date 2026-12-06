@@ -61,7 +61,7 @@ try {
  for(const width of [1000,320,375]) {
   await page.setViewportSize({width,height:850});
   const [start,end,panel,exp]=await Promise.all(['#start','#end','#endpoint-panel','#export'].map(s=>page.locator(s).boundingBox()));
-  assert.ok(Math.abs(start.y-end.y)<2 && Math.abs(panel.y-start.y-start.height)<=1 && exp.y>=panel.y+panel.height,'Tabs share a row attached to the editor, above Export');
+  assert.ok(Math.abs(start.y-end.y)<2 && Math.abs(start.y-panel.y-panel.height)<=1 && exp.y>=start.y+start.height,'Tabs share a row attached below the editor, above Export');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Editor fits the viewport');
   const cancel=await page.locator('#cancel').evaluate(el=>{
    const range=document.createRange();range.selectNodeContents(el);
@@ -82,7 +82,7 @@ try {
   const style=getComputedStyle(el);
   return [style.borderTopLeftRadius,style.borderTopRightRadius,style.borderBottomLeftRadius,style.borderBottomRightRadius];
  });
- assert.deepEqual(corners,['0px','0px','10px','10px'],'Preview panel has square tab joins and rounded bottom corners');
+ assert.deepEqual(corners,['10px','10px','0px','0px'],'Preview panel has rounded top corners and square tab joins');
  await page.locator('#end').click();
  assert.equal(await page.locator('#end-time').textContent(),'Not set');
  assert.equal(await page.locator('#start-time').textContent(),'00:00.000');

@@ -12,10 +12,6 @@ app.innerHTML = `<main>
   <header><button id="cancel" class="quiet">← Cancel</button></header>
   <div class="work">
    <div class="endpoint-editor">
-    <div id="endpoint-tabs" role="tablist" aria-label="Stopwatch endpoints">
-     <button id="start" role="tab" aria-controls="endpoint-panel" aria-selected="true">Start<span id="start-time">Not set</span></button>
-     <button id="end" role="tab" aria-controls="endpoint-panel" aria-selected="false" tabindex="-1">End<span id="end-time">Not set</span></button>
-    </div>
     <div id="endpoint-panel" role="tabpanel" aria-labelledby="start" aria-busy="true">
      <div class="preview"><canvas id="canvas" aria-label="Video frame preview; drag the stopwatch to reposition it"></canvas></div>
      <div class="timeline">
@@ -28,6 +24,10 @@ app.innerHTML = `<main>
       <div class="steps"><button id="prev" aria-label="Previous frame">◀</button><span id="readout"></span><button id="next" aria-label="Next frame">▶</button></div>
       <div id="hint" class="timeline-status" role="status"></div>
      </div>
+    </div>
+    <div id="endpoint-tabs" role="tablist" aria-label="Stopwatch endpoints">
+     <button id="start" role="tab" aria-controls="endpoint-panel" aria-selected="true">Start<span id="start-time">Not set</span></button>
+     <button id="end" role="tab" aria-controls="endpoint-panel" aria-selected="false" tabindex="-1">End<span id="end-time">Not set</span></button>
     </div>
    </div>
    <button id="export">Export</button>

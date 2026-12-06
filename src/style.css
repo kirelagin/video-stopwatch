@@ -10,12 +10,12 @@ header,.work{padding-inline:var(--editor-inset)}
 @media(max-width:880px){#cancel{padding-inline-start:0;padding-inline-end:2.3rem}}
 
 .endpoint-editor{--panel:#1a2428;--line:#53686c;width:100%;min-width:0}
-#endpoint-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;max-width:30rem}
-#endpoint-tabs button{display:flex;align-items:center;justify-content:space-between;gap:.35rem;padding:.6rem .75rem;border:1px solid var(--line);border-radius:10px 10px 0 0;background:#11191c;text-align:left;font-weight:700}
-#endpoint-tabs button[aria-selected=true]{position:relative;z-index:1;border-bottom-color:var(--panel);background:var(--panel);color:#b9f4db}
+#endpoint-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;max-width:30rem;margin-top:-1px}
+#endpoint-tabs button{display:flex;align-items:center;justify-content:space-between;gap:.35rem;padding:.6rem .75rem;border:1px solid var(--line);border-radius:0 0 10px 10px;background:#11191c;text-align:left;font-weight:700}
+#endpoint-tabs button[aria-selected=true]{position:relative;z-index:1;border-top-color:var(--panel);background:var(--panel);color:#b9f4db}
 #endpoint-tabs button:focus-visible{z-index:2;outline-offset:-4px}
 #endpoint-tabs span{color:#bdd0cc;font-size:.83rem;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
-#endpoint-panel{margin-top:-1px;border:1px solid var(--line);border-radius:0 0 10px 10px;background:var(--panel);padding:clamp(.5rem,2vw,1rem)}
+#endpoint-panel{border:1px solid var(--line);border-radius:10px 10px 0 0;background:var(--panel);padding:clamp(.5rem,2vw,1rem)}
 .timeline{width:min(100%,620px);margin-inline:auto}
 .scrubber{position:relative;margin-top:.45rem;padding-block:.95rem}
 #scrub{appearance:none;display:block;position:relative;width:100%;height:32px;margin:0;background:transparent}
