@@ -130,7 +130,7 @@ function update(){
 function paint(){ if(!displayed)return; canvas.width=displayed.canvas.width; canvas.height=displayed.canvas.height; const ctx=canvas.getContext('2d',{colorSpace:'srgb'})!; ctx.drawImage(displayed.canvas,0,0); drawOverlay(ctx,canvas.width,canvas.height,pos,valid(state)?elapsed(state.start!,state.end!,Math.round(displayed.timestamp*1e6)):0); }
 function render(){preview?.request(state.current);}
 async function load(f:File){ reset(); const g=++generation; $('choose').hidden=true; $('cancelLoad').hidden=false; msg('Loading frames…'); try{
- if(f.size>512*1024*1024) throw Error('This file exceeds the 512 MB input limit.');
+ if(f.size>512*1024*1024) throw Error('This file exceeds the 512 MiB input limit.');
  const local=new Input({source:new BlobSource(f),formats:ALL_FORMATS}); input=local;
  const track=await local.getPrimaryVideoTrack(); if(!track)throw Error('No video track found.');
  if(!(await track.canDecode()))throw Error('This device cannot decode this video codec.');
@@ -148,7 +148,7 @@ async function load(f:File){ reset(); const g=++generation; $('choose').hidden=t
  const source=sequentialPreview(start=>localSink.canvases(start),exactTimes,capacity);
  releasePreview=source.close;
  document.querySelector<HTMLElement>('#editor .note')!.textContent='Video stays on this device.'+(hdr?' HDR video is converted to SDR for preview and export; appearance depends on your browser.':'')+(firstTimestamp<0?` Audio priming adds ${Math.round(-firstTimestamp*1000)} ms to the start of the export; audio and video shift together.`:'');
- preview=latestPreview(us=>source.get(times.indexOf(us)), frame=>{displayed=frame;paint();}, p=>{busy=p;previewFailed=false;update();}, e=>{previewFailed=true;panel.setAttribute('aria-busy','false');$('hint').textContent='Could not decode this frame: '+String(e).replace(/\.$/,'');});
+ preview=latestPreview(us=>source.get(times.indexOf(us)), frame=>{displayed=frame;paint();}, p=>{busy=p;previewFailed=false;update();}, e=>{previewFailed=true;panel.setAttribute('aria-busy','false');const detail=(e instanceof Error?e.message:String(e)).replace(/\.$/,'');$('hint').textContent='Could not decode this frame'+(detail?': '+detail:'');});
  render();
  }catch(e){ if(g===generation){ const old=input;input=undefined;old?.dispose(); $('choose').hidden=false; $('cancelLoad').hidden=true; msg(e instanceof Error?e.message:String(e)); } }
 }

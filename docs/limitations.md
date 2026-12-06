@@ -9,7 +9,7 @@ The app uses native WebCodecs and canvas APIs, with [Mediabunny](https://mediabu
 
 ## Timing
 
-Stopwatch timing comes from presentation timestamps, not frame count divided by an assumed frame rate. This supports variable-frame-rate footage, but cannot recover the original recording speed from retimed video. Displayed times are rounded to milliseconds; that does not imply millisecond measurement accuracy. Negative video-frame timestamps are rejected.
+Stopwatch timing comes from presentation timestamps, not frame count divided by an assumed frame rate. This supports variable-frame-rate footage, but cannot recover the original recording speed from retimed video. Displayed times are truncated to milliseconds; that does not imply millisecond measurement accuracy. Negative video-frame timestamps are rejected.
 
 ## Output and audio
 
@@ -27,8 +27,8 @@ Export bakes the displayed orientation into the pixels instead of asking a playe
 
 ## Size and performance
 
-- Input limit: **512 MB**.
+- Input limit: **512 MiB**.
 - Frame index limit: **300,000 frames**.
-- Output limit: **256 MB**.
+- Output limit: **256 MiB**.
 
 Frames are decoded once for indexing, so loading can take time. Export is memory-backed and can need substantially more RAM than the file size; temporary muxer allocations are not strictly bounded by the output cap. Large or high-resolution videos may exhaust a phone’s memory. Backgrounding the browser or locking the device can interrupt processing. Start with a short clip and keep the page open during export.

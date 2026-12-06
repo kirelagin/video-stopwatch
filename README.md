@@ -51,8 +51,8 @@ npm run dev
 The shell supplies the tools and pinned npm cache; the explicit offline installation prepares `node_modules/` for editing. Open the localhost URL printed by Vite, then:
 
 1. Choose a video from your device.
-2. Tap **Start**, then scrub to the starting frame. Use the arrow buttons for frame-by-frame adjustments.
-3. Tap **End**, then choose the finishing frame the same way. Switching back to a saved endpoint returns to that frame.
+2. Select **Start**, then scrub or use the arrow buttons to set the starting frame. To mark the frame already on screen, tap the scrubber thumb.
+3. Select **End**, then set the finishing frame the same way. Switching back to a saved endpoint returns to that frame.
 4. Drag the stopwatch to position it.
 5. Tap **Export**, wait for processing, and choose **Save video**.
 

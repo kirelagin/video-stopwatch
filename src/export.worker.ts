@@ -15,7 +15,7 @@ self.onmessage = async (event: MessageEvent) => {
   // packets through the resampler and selecting a different encoder.
   const origin = audioCopyOrigin(await input.getFirstTimestamp());
   const target = new BufferTarget();
-  target.onwrite = (_a, b) => { if (b > 256 * 1024 * 1024) throw new Error('Output exceeds the 256 MB memory limit.'); };
+  target.onwrite = (_a, b) => { if (b > 256 * 1024 * 1024) throw new Error('Output exceeds the 256 MiB memory limit.'); };
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'fragmented' }), target });
   const supportedAudio = output.format.getSupportedAudioCodecs();
   for (const track of await input.getAudioTracks()) {
@@ -44,7 +44,8 @@ self.onmessage = async (event: MessageEvent) => {
     }
    };
   }});
-  if (!conversion.isValid || conversion.discardedTracks.length) throw new Error('Cannot preserve every track in MP4: '+conversion.discardedTracks.map(x=>x.reason).join(', '));
+  if (conversion.discardedTracks.length) throw new Error('Cannot preserve every track in MP4: '+conversion.discardedTracks.map(x=>x.reason).join(', '));
+  if (!conversion.isValid) throw new Error('The video cannot be exported with this configuration.');
   conversion.onProgress = p => postMessage({ type:'progress', value:p });
   await conversion.execute();
   if (!target.buffer) throw new Error('Output finalisation failed.');
