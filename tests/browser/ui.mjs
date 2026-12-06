@@ -63,6 +63,20 @@ try {
   const [start,end,panel,exp]=await Promise.all(['#start','#end','#endpoint-panel','#export'].map(s=>page.locator(s).boundingBox()));
   assert.ok(Math.abs(start.y-end.y)<2 && Math.abs(panel.y-start.y-start.height)<=1 && exp.y>=panel.y+panel.height,'Tabs share a row attached to the editor, above Export');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Editor fits the viewport');
+  const cancel=await page.locator('#cancel').evaluate(el=>{
+   const range=document.createRange();range.selectNodeContents(el);
+   const box=el.getBoundingClientRect(), text=range.getBoundingClientRect();
+   return {left:box.left,textLeft:text.left,width:box.width,height:box.height};
+  });
+  if(width<=375) {
+   assert.ok(Math.abs(cancel.left-panel.x)<=1,`Cancel button aligns with panel at ${width}px`);
+   assert.ok(Math.abs(cancel.textLeft-panel.x)<=1,`Cancel text aligns with panel at ${width}px`);
+   assert.ok(cancel.width>=48 && cancel.height>=48,'Cancel retains its tap target');
+  } else {
+   assert.ok(cancel.textLeft>cancel.left,'Desktop Cancel retains its inset');
+  }
+  await page.locator('#cancel').focus();
+  assert.equal(await page.locator('#cancel').evaluate(el=>getComputedStyle(el).outlineStyle),'solid','Cancel retains visible keyboard focus');
  }
  const corners=await page.locator('#endpoint-panel').evaluate(el=>{
   const style=getComputedStyle(el);
