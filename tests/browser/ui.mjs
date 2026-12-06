@@ -15,6 +15,7 @@ try {
  await unsupported.goto(appUrl);
  assert.match(await unsupported.locator('body').innerText(),/does not provide the native video decoder and encoder/i,'Missing WebCodecs is reported on open');
  assert.equal(await unsupported.locator('#file').isDisabled(),true,'Missing WebCodecs prevents choosing a file');
+ assert.equal(await unsupported.locator('#picker .note').isVisible(),false,'Unsupported browsers do not show the privacy note');
  await unsupported.close();
 
  const affected=await browser.newPage();
@@ -36,6 +37,7 @@ try {
  await affected.getByText(/Firefox 162 or later/).waitFor({timeout:5000});
  await affected.locator('#choose').waitFor({state:'visible'});
  assert.equal(await affected.locator('#file').isDisabled(),false,'The Firefox warning does not prevent file selection');
+ assert.equal(await affected.locator('#picker .note').isVisible(),true,'A non-blocking Firefox warning does not hide the privacy note');
  await affected.close();
 
  const page=await browser.newPage({hasTouch:true});

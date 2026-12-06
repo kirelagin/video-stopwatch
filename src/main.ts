@@ -7,7 +7,7 @@ import { drawOverlay } from './overlay';
 import './style.css';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `<main>
- <section id="picker"><p id="supportMessage" role="status">Checking video support…</p><label id="choose" class="choose" hidden>Choose video<input id="file" type="file" accept="video/*" disabled></label><button id="cancelLoad" hidden>Cancel loading</button><p id="pickMessage" role="status"></p><p class="note">Video stays on this device.</p></section>
+ <section id="picker"><p id="supportMessage" role="status">Checking video support…</p><label id="choose" class="choose" hidden>Choose video<input id="file" type="file" accept="video/*" disabled></label><button id="cancelLoad" hidden>Cancel loading</button><p id="pickMessage" role="status"></p><p id="pickerNote" class="note" hidden>Video stays on this device.</p></section>
  <section id="editor" hidden>
   <header><button id="cancel" class="quiet">← Cancel</button></header>
   <div class="work">
@@ -91,7 +91,7 @@ const preflight=(async()=>{
  if(!webCodecsAvailable){$('supportMessage').textContent='This browser does not provide the native video decoder and encoder required.';return false;}
  const affected=await probeAvc();
  $('supportMessage').textContent=affected?'Some players cannot open exports from this browser. Please use Firefox 162 or later, or Chrome.':'';
- fileInput.disabled=false; $('choose').hidden=false;
+ fileInput.disabled=false; $('choose').hidden=false; $('pickerNote').hidden=false;
  return true;
 })();
 function msg(text:string){$('pickMessage').textContent=text;}
