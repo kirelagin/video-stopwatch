@@ -75,6 +75,21 @@ try {
  assert.equal(await page.locator('#start-marker').isVisible(),true);
  assert.equal(await page.locator('#end-marker').isVisible(),true);
  assert.equal(await page.locator('#interval').isVisible(),true);
+ // The midpoint is outside the selected interval (frames 0–10 of 89).
+ // It must have the same rail colour on either side of the native thumb.
+ const railPixels=[];
+ for(const value of ['20','80']) {
+  await page.locator('#scrub').evaluate((el,value)=>{el.value=value;},value);
+  const image=await page.locator('#scrub').screenshot();
+  railPixels.push(await page.evaluate(async data=>{
+   const img=new Image();img.src=`data:image/png;base64,${data}`;await img.decode();
+   const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;
+   const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+   return Array.from(ctx.getImageData(Math.floor(img.width/2),Math.floor(img.height/2),1,1).data);
+  },image.toString('base64')));
+ }
+ assert.deepEqual(railPixels[0],railPixels[1],'Unselected rail colour does not depend on thumb position');
+ await page.locator('#scrub').evaluate(el=>{el.value='10';});
  assert.equal(await page.locator('#hint').textContent(),'Duration: 00:00.333');
  await page.locator('#start').click();
  await waitForPreview(page);
