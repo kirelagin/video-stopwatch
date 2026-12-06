@@ -7,7 +7,7 @@ import { drawOverlay } from './overlay';
 import './style.css';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `<main>
- <section id="picker"><label id="choose" class="choose">Choose video<input id="file" type="file" accept="video/*"></label><button id="cancelLoad" hidden>Cancel loading</button><p id="pickMessage" role="status"></p></section>
+ <section id="picker"><label id="choose" class="choose">Choose video<input id="file" type="file" accept="video/*"></label><button id="cancelLoad" hidden>Cancel loading</button><p id="pickMessage" role="status"></p><p class="note">Video stays on this device.</p></section>
  <section id="editor" hidden>
   <header><button id="cancel" class="quiet">← Cancel</button></header>
   <div class="work">
@@ -100,7 +100,7 @@ async function load(f:File){ reset(); const g=++generation; $('choose').hidden=t
  const capacity=Math.max(1,Math.min(12,Math.floor(32*1024*1024/frameBytes)));
  const source=sequentialPreview(start=>localSink.canvases(start),exactTimes,capacity);
  releasePreview=source.close;
- document.querySelector<HTMLElement>('.note')!.textContent='Video stays on this device.'+(hdr?' HDR video is converted to SDR for preview and export; appearance depends on your browser.':'')+(firstTimestamp<0?` Audio priming adds ${Math.round(-firstTimestamp*1000)} ms to the start of the export; audio and video shift together.`:'');
+ document.querySelector<HTMLElement>('#editor .note')!.textContent='Video stays on this device.'+(hdr?' HDR video is converted to SDR for preview and export; appearance depends on your browser.':'')+(firstTimestamp<0?` Audio priming adds ${Math.round(-firstTimestamp*1000)} ms to the start of the export; audio and video shift together.`:'');
  preview=latestPreview(us=>source.get(times.indexOf(us)), frame=>{displayed=frame;paint();}, p=>{busy=p;previewFailed=false;update();}, e=>{previewFailed=true;panel.setAttribute('aria-busy','false');$('hint').textContent='Could not decode this frame: '+String(e).replace(/\.$/,'');});
  render();
  }catch(e){ if(g===generation){ const old=input;input=undefined;old?.dispose(); $('choose').hidden=false; $('cancelLoad').hidden=true; msg(e instanceof Error?e.message:String(e)); } }

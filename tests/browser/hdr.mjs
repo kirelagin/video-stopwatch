@@ -18,7 +18,7 @@ try {
   try {
    await page.goto(appUrl); await page.locator('#file').setInputFiles(input);
    try { await page.locator('#editor').waitFor({state:'visible',timeout:60000}); } catch(e) { throw Error(`${transfer}: ${await page.locator('#pickMessage').textContent()}`,{cause:e}); }
-   assert.match(await page.locator('.note').textContent(),/HDR.*SDR/i);
+   assert.match(await page.locator('#editor .note').textContent(),/HDR.*SDR/i);
    await waitForPreview(page); await page.locator('#scrub').press('Home'); await page.locator('#end').click();
    await page.locator('#scrub').evaluate(el=>{el.value='10';el.dispatchEvent(new Event('input',{bubbles:true}));});
    await waitForPreview(page); assert.match(await page.locator('#readout').textContent(),/Frame 11 \/ 20/);

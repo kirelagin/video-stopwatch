@@ -12,6 +12,8 @@ try {
  browser=await launchBrowser();
  const page=await browser.newPage({hasTouch:true});
  await page.goto(appUrl);
+ assert.equal(await page.locator('#picker .note').isVisible(),true,'Privacy note is visible on the initial picker');
+ assert.equal(await page.locator('#picker .note').innerText(),'Video stays on this device.');
  await page.locator('#file').setInputFiles(fixture);
  await page.locator('#editor').waitFor({state:'visible',timeout:60000});
  assert.equal(await page.getByRole('tablist',{name:'Stopwatch endpoints'}).count(),1,'Start and End are tabs attached to the editor');
@@ -54,7 +56,8 @@ try {
  assert.doesNotMatch(await page.locator('body').innerText(),/Times use the video’s playback timeline/);
  assert.equal(await page.locator('#cancel').innerText(),'← Cancel');
  console.log('PASS editor removes placement and timing copy');
- assert.doesNotMatch(await page.locator('.note').innerText(),/HDR/i,'SDR has no HDR warning');
+ assert.match(await page.locator('#editor .note').innerText(),/^Video stays on this device\./,'Editor privacy notice survives loading');
+ assert.doesNotMatch(await page.locator('#editor .note').innerText(),/HDR/i,'SDR has no HDR warning');
  for(const width of [1000,320,375]) {
   await page.setViewportSize({width,height:850});
   const [start,end,panel,exp]=await Promise.all(['#start','#end','#endpoint-panel','#export'].map(s=>page.locator(s).boundingBox()));
@@ -142,7 +145,7 @@ try {
  await page.locator('#cancel').click();
  await page.locator('#file').setInputFiles(pqFixture);
  await page.locator('#editor').waitFor({state:'visible',timeout:60000});
- assert.match(await page.locator('.note').innerText(),/HDR.*SDR/i,'HDR notice for HDR input');
+ assert.match(await page.locator('#editor .note').innerText(),/^Video stays on this device\..*HDR.*SDR/i,'HDR notice for HDR input');
  console.log('PASS SDR/HDR notices');
  await waitForPreview(page);
  await page.locator('#scrub').tap({position:{x:4,y:16}});
@@ -153,6 +156,8 @@ try {
  await page.locator('#save').waitFor({state:'visible',timeout:120000});
  await page.locator('#cancel').click();
  assert.equal(await page.locator('#picker').isVisible(),true,'Cancel returns to picker after export');
+ assert.equal(await page.locator('#picker .note').isVisible(),true,'Privacy note remains visible after Cancel');
+ assert.equal(await page.locator('#picker .note').innerText(),'Video stays on this device.');
  assert.equal(await page.locator('#editor').isVisible(),false);
  assert.equal(await page.locator('#file').isDisabled(),false);
  console.log('PASS Cancel after completed export');
