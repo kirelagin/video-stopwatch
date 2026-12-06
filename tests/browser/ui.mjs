@@ -10,8 +10,38 @@ let browser;
 try {
  createAudioFixture(fixture); createHdrFixture(pqFixture,'smpte2084');
  browser=await launchBrowser();
+ const unsupported=await browser.newPage();
+ await unsupported.addInitScript(()=>{globalThis.VideoEncoder=undefined;});
+ await unsupported.goto(appUrl);
+ assert.match(await unsupported.locator('body').innerText(),/does not provide the native video decoder and encoder/i,'Missing WebCodecs is reported on open');
+ assert.equal(await unsupported.locator('#file').isDisabled(),true,'Missing WebCodecs prevents choosing a file');
+ await unsupported.close();
+
+ const affected=await browser.newPage();
+ await affected.addInitScript(()=>{
+  globalThis.VideoEncoder=class {
+   static async isConfigSupported(config){return {supported:true,config};}
+   constructor({output}){this.output=output;this.state='unconfigured';}
+   configure(){this.state='configured';}
+   encode(){
+    // The malformed configuration emitted by Firefox’s AVC encoder.
+    const description=Uint8Array.from('016400280301001a6767640028acd940780227e5840000030004007a12003c60c6580100066868ebecb22c'.match(/../g),byte=>parseInt(byte,16));
+    this.output(null,{decoderConfig:{description}});
+   }
+   async flush(){}
+   close(){this.state='closed';}
+  };
+ });
+ await affected.goto(appUrl);
+ await affected.getByText(/Firefox 162 or later/).waitFor({timeout:5000});
+ await affected.locator('#choose').waitFor({state:'visible'});
+ assert.equal(await affected.locator('#file').isDisabled(),false,'The Firefox warning does not prevent file selection');
+ await affected.close();
+
  const page=await browser.newPage({hasTouch:true});
  await page.goto(appUrl);
+ await page.locator('#choose').waitFor({state:'visible'});
+ assert.equal(await page.getByText(/Firefox 162 or later/).isVisible(),false,'Valid encoder configurations do not trigger the warning');
  assert.equal(await page.locator('#picker .note').isVisible(),true,'Privacy note is visible on the initial picker');
  assert.equal(await page.locator('#picker .note').innerText(),'Video stays on this device.');
  await page.locator('#file').setInputFiles(fixture);

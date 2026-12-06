@@ -7,7 +7,7 @@ import { drawOverlay } from './overlay';
 import './style.css';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `<main>
- <section id="picker"><label id="choose" class="choose">Choose video<input id="file" type="file" accept="video/*"></label><button id="cancelLoad" hidden>Cancel loading</button><p id="pickMessage" role="status"></p><p class="note">Video stays on this device.</p></section>
+ <section id="picker"><p id="supportMessage" role="status">Checking video support…</p><label id="choose" class="choose" hidden>Choose video<input id="file" type="file" accept="video/*" disabled></label><button id="cancelLoad" hidden>Cancel loading</button><p id="pickMessage" role="status"></p><p class="note">Video stays on this device.</p></section>
  <section id="editor" hidden>
   <header><button id="cancel" class="quiet">← Cancel</button></header>
   <div class="work">
@@ -46,8 +46,56 @@ let preview: ReturnType<typeof latestPreview<number, {canvas:HTMLCanvasElement|O
 let releasePreview:(()=>Promise<void>)|undefined;
 let displayed: {canvas:HTMLCanvasElement|OffscreenCanvas,timestamp:number} | undefined;
 const jobs=jobGuard();
+const webCodecsAvailable=typeof VideoEncoder==='function'&&typeof VideoDecoder==='function';
+// An AVCDecoderConfigurationRecord contains length-prefixed SPS and PPS NALs.
+function hasDuplicateNalHeaders(description:AllowSharedBufferSource):boolean {
+ const bytes=ArrayBuffer.isView(description)?new Uint8Array(description.buffer,description.byteOffset,description.byteLength):new Uint8Array(description);
+ if(bytes.length<7||bytes[0]!==1)return false;
+ let offset=6;
+ const readNals=(count:number,header:number)=>{
+  let duplicate=false;
+  for(let i=0;i<count;i++){
+   if(offset+2>bytes.length)return false;
+   const length=(bytes[offset]<<8)|bytes[offset+1]; offset+=2;
+   if(length<1||offset+length>bytes.length)return false;
+   if(length>=2&&bytes[offset]===header&&bytes[offset+1]===header)duplicate=true;
+   offset+=length;
+  }
+  return duplicate;
+ };
+ if(!readNals(bytes[5]&31,0x67)||offset>=bytes.length)return false;
+ const ppsCount=bytes[offset++];
+ return readNals(ppsCount,0x68);
+}
+async function probeAvc():Promise<boolean>{
+ let encoder:VideoEncoder|undefined, frame:VideoFrame|undefined, timedOut=false, timer:number|undefined;
+ const config:VideoEncoderConfig={codec:'avc1.640028',width:64,height:64,bitrate:100000,framerate:30,avc:{format:'avc'}};
+ try{
+  return await Promise.race([
+   (async()=>{
+    if(!(await VideoEncoder.isConfigSupported(config)).supported||timedOut)return false;
+    let duplicate=false;
+    encoder=new VideoEncoder({output:(_chunk,metadata)=>{if(metadata?.decoderConfig?.description)duplicate ||= hasDuplicateNalHeaders(metadata.decoderConfig.description);},error:()=>{}});
+    encoder.configure(config);
+    const canvas=document.createElement('canvas'); canvas.width=64; canvas.height=64;
+    frame=new VideoFrame(canvas,{timestamp:0}); encoder.encode(frame,{keyFrame:true}); frame.close(); frame=undefined;
+    await encoder.flush();
+    return duplicate;
+   })(),
+   new Promise<boolean>(resolve=>{timer=window.setTimeout(()=>{timedOut=true;resolve(false);},1500);}),
+  ]);
+ }catch{return false;}
+ finally{if(timer!==undefined)clearTimeout(timer);frame?.close();try{if(encoder&&encoder.state!=='closed')encoder.close();}catch{/* Probe cleanup is best-effort. */}}
+}
+const preflight=(async()=>{
+ if(!webCodecsAvailable){$('supportMessage').textContent='This browser does not provide the native video decoder and encoder required.';return false;}
+ const affected=await probeAvc();
+ $('supportMessage').textContent=affected?'Some players cannot open exports from this browser. Please use Firefox 162 or later, or Chrome.':'';
+ fileInput.disabled=false; $('choose').hidden=false;
+ return true;
+})();
 function msg(text:string){$('pickMessage').textContent=text;}
-function reset(){ generation++; jobs.cancel(); preview?.cancel(); preview=undefined; displayed=undefined; void releasePreview?.(); releasePreview=undefined; worker?.terminate(); worker=undefined; const old=input; input=undefined; old?.dispose(); if(objectUrl) URL.revokeObjectURL(objectUrl); objectUrl=''; file=undefined; timestamps=[]; state=initial(); exporting=false; completed=false; busy=false; fileInput.disabled=false; fileInput.value=''; editor.hidden=true; picker.hidden=false; $('choose').hidden=false; $('cancelLoad').hidden=true; $('exportPanel').hidden=true; msg(''); }
+function reset(){ generation++; jobs.cancel(); preview?.cancel(); preview=undefined; displayed=undefined; void releasePreview?.(); releasePreview=undefined; worker?.terminate(); worker=undefined; const old=input; input=undefined; old?.dispose(); if(objectUrl) URL.revokeObjectURL(objectUrl); objectUrl=''; file=undefined; timestamps=[]; state=initial(); exporting=false; completed=false; busy=false; fileInput.disabled=!webCodecsAvailable; fileInput.value=''; editor.hidden=true; picker.hidden=false; $('choose').hidden=!webCodecsAvailable; $('cancelLoad').hidden=true; $('exportPanel').hidden=true; msg(''); }
 function renderEndpoints(locked:boolean,isValid:boolean){
  const position=(time:number)=>100*timestamps.indexOf(time)/Math.max(timestamps.length-1,1);
  for(const mode of modes){
@@ -82,7 +130,6 @@ function update(){
 function paint(){ if(!displayed)return; canvas.width=displayed.canvas.width; canvas.height=displayed.canvas.height; const ctx=canvas.getContext('2d',{colorSpace:'srgb'})!; ctx.drawImage(displayed.canvas,0,0); drawOverlay(ctx,canvas.width,canvas.height,pos,valid(state)?elapsed(state.start!,state.end!,Math.round(displayed.timestamp*1e6)):0); }
 function render(){preview?.request(state.current);}
 async function load(f:File){ reset(); const g=++generation; $('choose').hidden=true; $('cancelLoad').hidden=false; msg('Loading frames…'); try{
- if(!('VideoDecoder' in window)||!('VideoEncoder' in window)) throw Error('This browser does not provide the native video decoder and encoder required.');
  if(f.size>512*1024*1024) throw Error('This file exceeds the 512 MB input limit.');
  const local=new Input({source:new BlobSource(f),formats:ALL_FORMATS}); input=local;
  const track=await local.getPrimaryVideoTrack(); if(!track)throw Error('No video track found.');
@@ -105,7 +152,7 @@ async function load(f:File){ reset(); const g=++generation; $('choose').hidden=t
  render();
  }catch(e){ if(g===generation){ const old=input;input=undefined;old?.dispose(); $('choose').hidden=false; $('cancelLoad').hidden=true; msg(e instanceof Error?e.message:String(e)); } }
 }
-fileInput.addEventListener('change',()=>{if(!completed&&fileInput.files?.[0])void load(fileInput.files[0]);});
+fileInput.addEventListener('change',()=>{const selected=fileInput.files?.[0];if(!completed&&selected)void preflight.then(available=>{if(available&&!completed)void load(selected);});});
 $('cancel').onclick=reset;
 $('cancelLoad').onclick=()=>{if(!completed)reset();};
 function activate(mode:Mode){

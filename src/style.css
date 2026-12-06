@@ -4,6 +4,9 @@
 
 :root{font-family:system-ui,sans-serif;color:#eef4f3;background:#101619;color-scheme:dark}*{box-sizing:border-box}body{margin:0}button,.choose,#save{font:inherit;border:1px solid #53686c;background:#26383c;color:#f5fbfa;border-radius:12px;padding:.8rem 1.15rem;min-height:48px;cursor:pointer}button:focus-visible,.choose:focus-within,#save:focus-visible{outline:3px solid #a4f4d6;outline-offset:3px}button:disabled{opacity:.4;cursor:not-allowed}[hidden]{display:none!important}main{min-height:100dvh}#picker{min-height:100dvh;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:2rem}.choose{background:#b9f4db;color:#10231b;font-weight:700;padding:1rem 1.6rem;border:0}.choose input{position:absolute;width:1px;height:1px;opacity:0}#pickMessage{max-width:30rem;text-align:center;color:#ffc6b6}header{padding:max(1rem,env(safe-area-inset-top)) 1rem 0}.quiet{background:transparent;border:0}.work{max-width:880px;margin:auto;padding:0 1rem max(1rem,env(safe-area-inset-bottom));display:flex;align-items:center;flex-direction:column;gap:.8rem}.preview{display:flex;justify-content:center;align-items:center;width:100%;min-height:120px}canvas{display:block;max-width:100%;max-height:55dvh;width:auto;height:auto;object-fit:contain;touch-action:none;border-radius:5px;background:#000}
 
+#supportMessage{max-width:30rem;text-align:center;color:#ffc6b6}
+#supportMessage:empty{margin:0}
+
 /* Keep the header and editor on the same horizontal inset. */
 :root{--editor-inset:1rem}
 header,.work{padding-inline:var(--editor-inset)}
