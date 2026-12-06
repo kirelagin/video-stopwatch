@@ -3,7 +3,7 @@
 
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { appUrl, cleanup, createHdrFixture, launchBrowser, run, temporaryDirectory } from './helpers.mjs';
+import { appUrl, cleanup, createHdrFixture, launchBrowser, run, temporaryDirectory, waitForPreview } from './helpers.mjs';
 const dir=temporaryDirectory();
 const probe=(file,entries,extra=[])=>JSON.parse(run('ffprobe',['-v','error',...extra,'-show_entries',entries,'-of','json',file]));
 let browser;
@@ -19,9 +19,9 @@ try {
    await page.goto(appUrl); await page.locator('#file').setInputFiles(input);
    try { await page.locator('#editor').waitFor({state:'visible',timeout:60000}); } catch(e) { throw Error(`${transfer}: ${await page.locator('#pickMessage').textContent()}`,{cause:e}); }
    assert.match(await page.locator('.note').textContent(),/HDR.*SDR/i);
-   await page.locator('#start:not(:disabled)').waitFor(); await page.locator('#start').click(); await page.locator('#end').click();
+   await waitForPreview(page); await page.locator('#scrub').press('Home'); await page.locator('#end').click();
    await page.locator('#scrub').evaluate(el=>{el.value='10';el.dispatchEvent(new Event('input',{bubbles:true}));});
-   await page.locator('#end:not(:disabled)').waitFor(); assert.match(await page.locator('#readout').textContent(),/Frame 11 \/ 20/);
+   await waitForPreview(page); assert.match(await page.locator('#readout').textContent(),/Frame 11 \/ 20/);
    const preview=await page.locator('#canvas').evaluate(el=>Array.from(el.getContext('2d').getImageData(0,0,el.width,el.height).data));
    await page.locator('#export').click(); await page.locator('#save').waitFor({state:'visible',timeout:120000});
    const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]); await download.saveAs(output);

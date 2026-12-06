@@ -2,16 +2,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { describe, it, expect, vi } from 'vitest';
-import { initial, tap, move, valid, elapsed, format, latestPreview, jobGuard, audioCopyOrigin, holdRepeat, sequentialPreview } from '../../src/core';
+import { initial, selectMode, move, valid, elapsed, format, latestPreview, jobGuard, audioCopyOrigin, holdRepeat, sequentialPreview } from '../../src/core';
 describe('selection', () => {
- it('marks an unset endpoint immediately, and restores a saved endpoint', () => {
-  let s = initial(); s = tap(s, 'start'); expect(s.start).toBe(0);
-  s = move(s, 170000); s = tap(s, 'end'); expect(s.end).toBe(170000);
-  s = move(s, 400000); s = tap(s, 'start'); expect(s.current).toBe(170000);
+ it('selects an unset endpoint without marking it, and restores a saved endpoint', () => {
+  let s = selectMode(initial(), 'end');
+  expect(s).toEqual({current:0,start:null,end:null,mode:'end'});
+  s = move(s, 400000); s = selectMode(s, 'start');
+  expect(s).toEqual({current:400000,start:null,end:400000,mode:'start'});
+  s = move(s, 170000); s = selectMode(s, 'end');
+  expect(s).toEqual({current:400000,start:170000,end:400000,mode:'end'});
+  s = selectMode(s, 'start'); expect(s.current).toBe(170000);
  });
  it('retains invalid end and restores validity', () => {
-  let s = tap(initial(), 'start'); s = tap(s, 'end'); s = move(s, 100000);
-  expect(valid(s)).toBe(true); s = tap(s, 'start'); s = move(s, 150000);
+  let s = move(initial(),0); s = selectMode(s, 'end'); s = move(s, 100000);
+  expect(valid(s)).toBe(true); s = selectMode(s, 'start'); s = move(s, 150000);
   expect(s.end).toBe(100000); expect(valid(s)).toBe(false);
   s = move(s, 0); expect(valid(s)).toBe(true);
  });

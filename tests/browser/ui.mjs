@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
 // SPDX-License-Identifier: MPL-2.0
 
-import { appUrl, cleanup, createAudioFixture, createHdrFixture, launchBrowser, temporaryDirectory } from './helpers.mjs';
+import { appUrl, cleanup, createAudioFixture, createHdrFixture, launchBrowser, temporaryDirectory, waitForPreview } from './helpers.mjs';
 import assert from 'node:assert/strict';
 
 const dir=temporaryDirectory();
@@ -10,11 +10,26 @@ let browser;
 try {
  createAudioFixture(fixture); createHdrFixture(pqFixture,'smpte2084');
  browser=await launchBrowser();
- const page=await browser.newPage();
+ const page=await browser.newPage({hasTouch:true});
  await page.goto(appUrl);
  await page.locator('#file').setInputFiles(fixture);
  await page.locator('#editor').waitFor({state:'visible',timeout:60000});
- await page.locator('#start:not(:disabled)').waitFor();
+ assert.equal(await page.getByRole('tablist',{name:'Stopwatch endpoints'}).count(),1,'Start and End are tabs attached to the editor');
+ await waitForPreview(page);
+ assert.equal(await page.locator('#start').getAttribute('aria-selected'),'true');
+ assert.equal(await page.locator('#mark-current').count(),0,'The editor has no separate mark button');
+ assert.equal(await page.locator('#hint').textContent(),'Scrub or step to set Start');
+ assert.equal(await page.locator('#start-time').textContent(),'Not set');
+ assert.equal(await page.locator('#end-time').textContent(),'Not set');
+ await page.locator('#start').focus();
+ await page.keyboard.press('ArrowRight');
+ assert.equal(await page.locator('#end').getAttribute('aria-selected'),'true');
+ assert.equal(await page.locator('#end-time').textContent(),'Not set','Switching tabs does not set End');
+ assert.equal(await page.locator('#hint').textContent(),'Scrub or step to set End');
+ assert.match(await page.locator('#readout').textContent(),/^Frame 1 \/ 90/);
+ await page.keyboard.press('Home');
+ assert.equal(await page.locator('#start').getAttribute('aria-selected'),'true');
+ assert.equal(await page.locator('#start-time').textContent(),'Not set','Switching tabs does not set Start');
  const pending = await page.evaluate(() => {
   const next = document.querySelector('#next');
   const scrub = document.querySelector('#scrub');
@@ -29,10 +44,10 @@ try {
  assert.equal(pending.requested, '1', 'Steps during pending decode must not advance past the first requested frame');
  assert.equal(pending.samePicture, true, 'Pending decode must leave the previous picture visible');
  assert.match(pending.readout, /^Frame 1 \/ 90/, 'Frame readout must continue to describe the visible picture');
- await page.locator('#start:not(:disabled)').waitFor();
+ await waitForPreview(page);
  assert.match(await page.locator('#readout').textContent(), /^Frame 2 \/ 90/);
  await page.locator('#prev').click();
- await page.locator('#start:not(:disabled)').waitFor();
+ await waitForPreview(page);
  assert.match(await page.locator('#readout').textContent(), /^Frame 1 \/ 90/);
  console.log('PASS rapid frame steps cannot skip ahead or advance the readout before the picture');
  assert.equal(await page.locator('.placement, [data-x]').count(),0,'placement buttons removed');
@@ -40,15 +55,40 @@ try {
  assert.equal(await page.locator('#cancel').innerText(),'← Cancel');
  console.log('PASS editor removes placement and timing copy');
  assert.doesNotMatch(await page.locator('.note').innerText(),/HDR/i,'SDR has no HDR warning');
- for(const width of [1000,375]) {
+ for(const width of [1000,320,375]) {
   await page.setViewportSize({width,height:850});
-  const [start,end,exp]=await Promise.all(['#start','#end','#export'].map(s=>page.locator(s).boundingBox()));
-  assert.ok(Math.abs(start.y-end.y)<2 && exp.y>=start.y+start.height,'Start/End share a row above Export');
+  const [start,end,panel,exp]=await Promise.all(['#start','#end','#endpoint-panel','#export'].map(s=>page.locator(s).boundingBox()));
+  assert.ok(Math.abs(start.y-end.y)<2 && Math.abs(panel.y-start.y-start.height)<=1 && exp.y>=panel.y+panel.height,'Tabs share a row attached to the editor, above Export');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Editor fits the viewport');
  }
- await page.locator('#start').click();
+ const corners=await page.locator('#endpoint-panel').evaluate(el=>{
+  const style=getComputedStyle(el);
+  return [style.borderTopLeftRadius,style.borderTopRightRadius,style.borderBottomLeftRadius,style.borderBottomRightRadius];
+ });
+ assert.deepEqual(corners,['0px','0px','10px','10px'],'Preview panel has square tab joins and rounded bottom corners');
  await page.locator('#end').click();
+ assert.equal(await page.locator('#end-time').textContent(),'Not set');
+ assert.equal(await page.locator('#start-time').textContent(),'00:00.000');
+ assert.equal(await page.locator('#interval').isVisible(),false);
  await page.locator('#scrub').evaluate(el=>{el.value='10';el.dispatchEvent(new Event('input',{bubbles:true}));});
- await page.locator('#end:not(:disabled)').waitFor();
+ await waitForPreview(page);
+ assert.equal(await page.locator('#start-marker').isVisible(),true);
+ assert.equal(await page.locator('#end-marker').isVisible(),true);
+ assert.equal(await page.locator('#interval').isVisible(),true);
+ assert.equal(await page.locator('#hint').textContent(),'Duration: 00:00.333');
+ await page.locator('#start').click();
+ await waitForPreview(page);
+ assert.match(await page.locator('#readout').textContent(),/^Frame 1 \/ 90/);
+ await page.locator('#next').click();
+ await waitForPreview(page);
+ assert.equal(await page.locator('#start-time').textContent(),'00:00.033');
+ assert.equal(await page.locator('#end-time').textContent(),'00:00.333','Stepping Start leaves End unchanged');
+ await page.locator('#end').click();
+ await waitForPreview(page);
+ assert.match(await page.locator('#readout').textContent(),/^Frame 11 \/ 90/);
+ assert.equal(await page.locator('#hint').textContent(),'Duration: 00:00.300');
+ if(process.env.EDITOR_SCREENSHOT) await page.screenshot({path:process.env.EDITOR_SCREENSHOT,fullPage:true});
+ console.log('PASS tab activation, endpoint recall, independent stepping, and interval markers');
  await page.locator('#export:not(:disabled)').waitFor();
  await page.locator('#export').click();
  await page.locator('#save').waitFor({state:'visible',timeout:120000});
@@ -75,8 +115,10 @@ try {
  await page.keyboard.press('ArrowLeft');
  await page.waitForFunction(old=>document.querySelector('#readout').textContent!==old,before.readout);
  await page.locator('#scrub').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));});
- await page.locator('#start:not(:disabled)').waitFor();
+ await waitForPreview(page);
  assert.equal(await page.locator('#prev').isDisabled(),true,'first-frame boundary restored');
+ assert.equal(await page.locator('#interval').isVisible(),false);
+ assert.equal(await page.locator('#hint').textContent(),'End must be after Start');
  const canvasBefore=await page.locator('#canvas').evaluate(el=>el.toDataURL());
  const box=await page.locator('#canvas').boundingBox();
  await page.mouse.move(box.x+box.width*.8,box.y+box.height*.1);await page.mouse.down();await page.mouse.move(box.x+box.width*.2,box.y+box.height*.7);await page.mouse.up();
@@ -87,8 +129,10 @@ try {
  await page.locator('#editor').waitFor({state:'visible',timeout:60000});
  assert.match(await page.locator('.note').innerText(),/HDR.*SDR/i,'HDR notice for HDR input');
  console.log('PASS SDR/HDR notices');
- await page.locator('#start:not(:disabled)').waitFor();
- await page.locator('#start').click(); await page.locator('#end').click();
+ await waitForPreview(page);
+ await page.locator('#scrub').tap({position:{x:4,y:16}});
+ assert.equal(await page.locator('#start-time').textContent(),'00:00.000','Tapping the current scrubber position records the first frame');
+ await page.locator('#end').click();
  await page.locator('#scrub').evaluate(el=>{el.value='10';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await page.locator('#export:not(:disabled)').waitFor(); await page.locator('#export').click();
  await page.locator('#save').waitFor({state:'visible',timeout:120000});

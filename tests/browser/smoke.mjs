@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { execFileSync } from 'node:child_process';
-import { appUrl, cleanup, createAudioFixture, launchBrowser, temporaryDirectory } from './helpers.mjs';
+import { appUrl, cleanup, createAudioFixture, launchBrowser, temporaryDirectory, waitForPreview } from './helpers.mjs';
 import assert from 'node:assert/strict';
 const scratch=temporaryDirectory();
 const fixture=`${scratch}/stopwatch-test-input.mp4`, output=`${scratch}/stopwatch-test-output.mp4`;
@@ -11,10 +11,10 @@ let browser;
 try { createAudioFixture(fixture); browser=await launchBrowser(); const page=await browser.newPage({acceptDownloads:true}); page.on('pageerror',e=>console.error('PAGE ERROR',e));
  await page.goto(appUrl); await page.locator('#file').setInputFiles(fixture);
  try { await page.locator('#editor').waitFor({state:'visible',timeout:60000}); } catch(e) { console.error('Import status:',await page.locator('#pickMessage').textContent()); throw e; }
- await page.locator('#start:not(:disabled)').waitFor(); await page.locator('#start').click();
+ await waitForPreview(page); await page.locator('#scrub').press('Home');
  for(const index of [20,60,70]){
   await page.locator('#scrub').evaluate((el,n)=>{el.value=String(n);el.dispatchEvent(new Event('input',{bubbles:true}));},index);
-  try { await page.locator('#end:not(:disabled)').waitFor({timeout:10000}); } catch(e) {console.error('Seek error:',await page.locator('#hint').textContent());throw e;}
+  await waitForPreview(page,{timeout:10000});
   assert.match(await page.locator('#readout').textContent(),new RegExp(`Frame ${index+1} / 90`));
   if(index===20)await page.locator('#end').click();
  }

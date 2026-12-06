@@ -32,8 +32,8 @@ function distance(actual, reference) {
   return sum/n;
 }
 async function settled(page, frame) {
-  try { await page.waitForFunction(n => document.querySelector('#readout').textContent.startsWith(`Frame ${n} / 90`) && !document.querySelector('#start').disabled,frame,{timeout:15000}); }
-  catch(e) { throw Error(`settling frame ${frame}: ${await page.locator('#readout').textContent()}; hint: ${await page.locator('#hint').textContent()}; start disabled: ${await page.locator('#start').isDisabled()}`,{cause:e}); }
+  try { await page.waitForFunction(n => document.querySelector('#readout').textContent.startsWith(`Frame ${n} / 90`) && document.querySelector('#endpoint-panel').getAttribute('aria-busy')==='false',frame,{timeout:15000}); }
+  catch(e) { throw Error(`settling frame ${frame}: ${await page.locator('#readout').textContent()}; hint: ${await page.locator('#hint').textContent()}`,{cause:e}); }
   const hint=await page.locator('#hint').textContent();
   assert.doesNotMatch(hint,/could not decode/i);
   const bytes=await page.locator('#canvas').evaluate(el=>{

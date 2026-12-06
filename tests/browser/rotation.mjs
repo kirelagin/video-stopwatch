@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kirill Elagin <https://kir.elagin.me/>
 // SPDX-License-Identifier: MPL-2.0
 
-import { appUrl, cleanup, launchBrowser, run, temporaryDirectory } from './helpers.mjs';
+import { appUrl, cleanup, launchBrowser, run, temporaryDirectory, waitForPreview } from './helpers.mjs';
 import assert from 'node:assert/strict';
 const dir=temporaryDirectory();
 const base=`${dir}/rotation-base.mp4`;
@@ -16,7 +16,7 @@ for(const angle of [0,90,180,270]) {
  const page=await browser.newPage({acceptDownloads:true});
  try {
   await page.goto(appUrl); await page.locator('#file').setInputFiles(input); await page.locator('#editor').waitFor({state:'visible',timeout:60000});
-  await page.locator('#start:not(:disabled)').waitFor(); await page.locator('#start').click(); await page.locator('#end').click(); await page.locator('#scrub').evaluate(el=>{el.value='5';el.dispatchEvent(new Event('input',{bubbles:true}));}); await page.locator('#end:not(:disabled)').waitFor();
+  await waitForPreview(page); await page.locator('#scrub').press('Home'); await page.locator('#end').click(); await page.locator('#scrub').evaluate(el=>{el.value='5';el.dispatchEvent(new Event('input',{bubbles:true}));}); await waitForPreview(page);
   const preview=await page.locator('#canvas').evaluate(el=>({width:el.width,height:el.height,data:Array.from(el.getContext('2d').getImageData(0,0,el.width,el.height).data)}));
   await page.locator('#export').click(); await page.locator('#save').waitFor({state:'visible',timeout:120000}); const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]); await download.saveAs(output);
   const stream=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height:stream_side_data=rotation','-of','json',output])).streams[0];

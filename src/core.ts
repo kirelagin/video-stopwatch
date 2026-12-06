@@ -4,9 +4,8 @@
 export type Mode = 'start' | 'end';
 export interface State { current: number; start: number | null; end: number | null; mode: Mode }
 export const initial = (): State => ({ current: 0, start: null, end: null, mode: 'start' });
-export function tap(s: State, mode: Mode): State {
- const saved = s[mode];
- return saved === null ? { ...s, mode, [mode]: s.current } : { ...s, mode, current: saved };
+export function selectMode(s: State, mode: Mode): State {
+ return { ...s, mode, current: s[mode] ?? s.current };
 }
 export function move(s: State, current: number): State { return { ...s, current, [s.mode]: current }; }
 export function valid(s: State): boolean { return s.start !== null && s.end !== null && s.start < s.end; }

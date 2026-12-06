@@ -11,6 +11,11 @@ export const appUrl = process.env.APP_URL || 'http://127.0.0.1:5173/';
 export const run = (cmd, args, opts = { encoding: 'utf8' }) => execFileSync(cmd, args, opts);
 export const temporaryDirectory = () => mkdtempSync(join(tmpdir(), 'video-stopwatch-'));
 export const cleanup = dir => rmSync(dir, { recursive: true, force: true });
+export async function waitForPreview(page, options) {
+  await page.locator('#endpoint-panel[aria-busy="false"]').waitFor(options);
+  const hint = await page.locator('#hint').textContent();
+  if (hint.startsWith('Could not decode')) throw Error(hint);
+}
 export const launchBrowser = () => chromium.launch({
   ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}),
   headless: true,
